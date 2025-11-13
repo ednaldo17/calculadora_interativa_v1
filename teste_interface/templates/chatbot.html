@@ -1,0 +1,187 @@
+<!-- templates/chatbot.html -->
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculadora Interativa</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #EBF8FF;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+        }
+        #chat-container {
+            width: 90%;
+            max-width: 600px;
+            height: 85vh;
+            background-color: white;
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+        }
+        #chat-header {
+            background: linear-gradient(135deg, #3182CE, #2B6CB0);
+            color: white;
+            padding: 15px;
+            border-top-left-radius: 10px;
+            border-top-right-radius: 10px;
+            text-align: center;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        #chat-header h2 { margin: 0; font-size: 1.2em; font-weight: 600; }
+        #chat-box {
+            flex-grow: 1;
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        .message { display: flex; max-width: 80%; }
+        .user-message { align-self: flex-end; justify-content: flex-end; }
+        .user-message .bubble {
+            background-color: #3182CE; color: white;
+            border-radius: 18px; border-bottom-right-radius: 4px; padding: 10px 15px;
+        }
+        .bot-message { align-self: flex-start; align-items: flex-end; gap: 10px; }
+        .bot-avatar { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; border: 2px solid #E2E8F0; }
+        .bot-message .bubble {
+            background-color: #E2E8F0; color: #2D3748;
+            border-radius: 18px; border-bottom-left-radius: 4px; padding: 10px 15px;
+        }
+        .bubble strong { color: #2B6CB0; }
+        #input-area { display: flex; flex-direction: column; padding: 15px; border-top: 1px solid #E2E8F0; }
+        select, input { border: 1px solid #CBD5E0; border-radius: 20px; padding: 10px 18px; font-size: 1em; margin-bottom: 10px; }
+        select:focus, input:focus { outline: none; border-color: #3182CE; box-shadow: 0 0 0 2px #BEE3F8; }
+        #send-btn { background-color: #3182CE; color: white; border: none; border-radius: 20px; padding: 10px; font-size: 1em; cursor: pointer; transition: background-color 0.2s; }
+        #send-btn:hover { background-color: #2B6CB0; }
+    </style>
+</head>
+<body>
+    <div id="chat-container">
+        <div id="chat-header"><h2>Calculadora Interativa</h2></div>
+        <div id="chat-box" aria-live="polite">
+            <div class="message bot-message">
+                <img src="/static/img_logo.png" alt="Bot Avatar" class="bot-avatar">
+                <div class="bubble">
+                    👋 Olá! Sou sua <strong>Calculadora Interativa</strong> de Geometria Analítica.<br><br>
+                    Escolha uma operação e digite os vetores ou pontos no formato <strong>(x,y,z)</strong>.<br><br>
+                    Exemplo: <em>(2,3,1) (1,0,-2)</em>
+                </div>
+            </div>
+        </div>
+
+        <div id="input-area">
+            <select id="operation">
+                <option value="soma">➕ Soma de vetores</option>
+                <option value="subtracao">➖ Subtração de vetores</option>
+                <option value="produto_escalar">⚙️ Produto escalar</option>
+                <option value="produto_vetorial">🔁 Produto vetorial</option>
+                <option value="proj_vetorial">📐 Projeção de um vetor sobre outro</option>
+                <option value="comp_vetorial">📏 Componente vetorial</option>
+                <option value="norma">📊 Norma</option>
+                <option value="unitario">🧭 Vetor unitário</option>
+                <option value="reta">📈 Equação da reta</option>
+                <option value="plano">🪶 Equação do plano</option>
+                <option value="gram_schmidt">🎯 Ortogonalização de Gram-Schmidt</option>
+            </select>
+            <input type="text" id="user-input" placeholder="Digite os vetores/pontos..." autocomplete="off">
+            <button id="send-btn">Calcular</button>
+        </div>
+    </div>
+
+    <script>
+        const chatBox = document.getElementById('chat-box');
+        const userInput = document.getElementById('user-input');
+        const operationSelect = document.getElementById('operation');
+        const sendBtn = document.getElementById('send-btn');
+
+        sendBtn.addEventListener('click', handleSendMessage);
+        userInput.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter') handleSendMessage();
+        });
+
+        function appendMessage(text, sender) {
+            const messageDiv = document.createElement('div');
+            messageDiv.classList.add('message');
+
+            if (sender === 'user') {
+                messageDiv.classList.add('user-message');
+                messageDiv.innerHTML = `<div class="bubble">${text}</div>`;
+            } else {
+                messageDiv.classList.add('bot-message');
+                messageDiv.innerHTML = `
+                    <img src="/static/img_logo.png" alt="Bot Avatar" class="bot-avatar">
+                    <div class="bubble">${text}</div>
+                `;
+            }
+
+            chatBox.appendChild(messageDiv);
+            chatBox.scrollTop = chatBox.scrollHeight;
+            return messageDiv;
+        }
+
+        async function handleSendMessage() {
+            const userText = userInput.value.trim();
+            const operacao = operationSelect.value;
+            if (userText === '') return;
+
+            appendMessage(`(${operacao}) ${userText}`, 'user');
+            userInput.value = '';
+            userInput.focus();
+
+            const thinkingMessage = appendMessage('Calculando...', 'bot');
+
+            try {
+                const response = await fetch('/calcular', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ operacao: operacao, dados: userText })
+                });
+
+                if (!response.ok) throw new Error(`Erro do servidor: ${response.statusText}`);
+
+                const data = await response.json();
+                let respostaRaw = data.resultado;
+
+                // Normaliza: se for string JSON, transformar em objeto
+                try {
+                    respostaRaw = JSON.parse(respostaRaw);
+                } catch (e) {
+                    // se não for JSON, mantemos string
+                }
+
+                let respostaHTML = '';
+                if (typeof respostaRaw === 'string') {
+                    respostaHTML = respostaRaw;
+                } else if (typeof respostaRaw === 'object') {
+                    // monta visual amigável
+                    const entries = Object.entries(respostaRaw);
+                    respostaHTML = entries.map(([k, v]) => {
+                        if (Array.isArray(v)) {
+                            return `<strong>${k}</strong>:<br>${v.map(x => x.toString()).join('<br>')}`;
+                        } else {
+                            return `<strong>${k}</strong>: ${v}`;
+                        }
+                    }).join('<br><br>');
+                } else {
+                    respostaHTML = String(respostaRaw);
+                }
+
+                thinkingMessage.querySelector('.bubble').innerHTML = `<p>🧮 Resultado:<br>${respostaHTML}</p>`;
+            } catch (error) {
+                console.error('Erro:', error);
+                thinkingMessage.querySelector('.bubble').textContent = '❌ Erro ao calcular. Verifique os vetores e tente novamente.';
+            }
+
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+    </script>
+</body>
+</html>
